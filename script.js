@@ -1,4 +1,13 @@
-const virusTotalApiKey = "eb56fb5af7697b414e54f1364bff857d4e79ecbd4258b3e9d9d195061be0732f";
+// This page runs entirely in the browser, so it cannot hold a secret key.
+// Each user supplies their own VirusTotal key; it is kept only for this tab session.
+function getVirusTotalApiKey() {
+    let apiKey = sessionStorage.getItem("virusTotalApiKey");
+    if (!apiKey) {
+        apiKey = (prompt("Enter your VirusTotal API key to scan files:") || "").trim();
+        if (apiKey) sessionStorage.setItem("virusTotalApiKey", apiKey);
+    }
+    return apiKey;
+}
 
 // Handle tab switching
 function openTool(evt, toolName) {
@@ -17,6 +26,7 @@ function openTool(evt, toolName) {
 // Generate report and display it in the table
 async function generateReport() {
     const files = document.getElementById("fileUpload").files;
+    const virusTotalApiKey = files.length ? getVirusTotalApiKey() : "";
     const fileDetails = [];
 
     for (let i = 0; i < files.length; i++) {
@@ -34,7 +44,7 @@ async function generateReport() {
         }
 
         // Check if the file is safe using VirusTotal
-        let virusCheckResult = await checkFileSafety(file);
+        let virusCheckResult = await checkFileSafety(file, virusTotalApiKey);
 
         fileDetails.push({
             name: fileName,
@@ -65,7 +75,8 @@ async function generateReport() {
 }
 
 // Check file safety using VirusTotal API
-async function checkFileSafety(file) {
+async function checkFileSafety(file, virusTotalApiKey) {
+    if (!virusTotalApiKey) return "Unknown (no API key)";
     const fileArrayBuffer = await file.arrayBuffer();
     const hashBuffer = await crypto.subtle.digest('SHA-256', fileArrayBuffer);
     const fileHash = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
